@@ -40,8 +40,10 @@ node_modules/
 npm-debug.log*
 
 # Docusaurus internal cache (never commit)
-docs-site/.docusaurus/
-docs-site/.cache/
+.venv-docs/
+web/site/.docusaurus/
+web/site/.cache/
+web/site/build/
 
 
 # -----------------------------

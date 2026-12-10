@@ -112,7 +112,7 @@ export default function PreviewPlayground(): JSX.Element {
   const [seed, setSeed] = useState(11);
   const [nTrials, setNTrials] = useState(25);
 
-  const [includeBursts, setIncludeBursts] = useState(false);
+  const [includeBursts, setIncludeBursts] = useState(true);
   const [burstRateBaseline, setBurstRateBaseline] = useState(1.0);
   const [burstRateResponse, setBurstRateResponse] = useState(2.0);
   const [burstRateFactor, setBurstRateFactor] = useState(1.0);

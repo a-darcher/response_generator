@@ -1,7 +1,7 @@
 from response_generator.responses.response_tests.base import * 
 from scipy.stats import ttest_ind
 
-from response_generator.config import default_seed
+from response_generator.params import DEFAULT_SEED
 
 class SurrogateTest(ResponseTest):
     kind = TestKind.SURROGATE
@@ -13,7 +13,7 @@ class SurrogateTest(ResponseTest):
         self.ttest_kwargs = ttest_kwargs
 
         if rng is None:
-            self.rng = np.random.default_rng(default_seed)
+            self.rng = np.random.default_rng(DEFAULT_SEED)
         else:
             self.rng = rng        
 

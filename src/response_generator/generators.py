@@ -39,14 +39,11 @@ generator = PoissonSpikeGenerator(
 trial_activity = generator.generate(n_trials)
 
 """
-import sys
-import warnings
-warnings.filterwarnings("error", category=RuntimeWarning)
-
 import numpy as np
 from scipy.stats import beta
 
-from .config import default_seed
+from .params import DEFAULT_SEED, SpikeParams
+
 
 class PoissonSpikeGenerator:
     def __init__(self, baseline_fr, response_fr, 
@@ -100,7 +97,7 @@ class PoissonSpikeGenerator:
         self.r_t = self._build_rate_function(self.total_bins, self.baseline_T)
         
         if rng is None: 
-            self.rng = np.random.default_rng(default_seed)
+            self.rng = np.random.default_rng(DEFAULT_SEED)
         else:
             self.rng = rng
 
@@ -109,6 +106,15 @@ class PoissonSpikeGenerator:
             self.burst_r_t_collection = []
         else:
             self.debug = False
+
+    @classmethod
+    def from_params(cls, params: SpikeParams, rng=None, debug=False):
+        """ 
+        Alternative constructor to initialize the generator from a SpikeParams object 
+        for the web interface. 
+        """
+        params.check()
+        return cls(**params.to_dict(), rng=rng, debug=debug)
 
     def _force_renewal_process(self, spike_train):
         """
@@ -158,9 +164,11 @@ class PoissonSpikeGenerator:
 
             try:
                 r_t[self.response_onset:self.response_offset] = r_r
-            except ValueError:
-                print(f"stimulus time ({self.stimulus_T}) can't accomodate the response duration ({self.duration}) and latency ({self.latency}).")
-                sys.exit(1)
+            except ValueError as exc:
+                raise ValueError(
+                    f"stimulus time ({self.stimulus_T}) can't accommodate the response "
+                    f"duration ({self.duration}) and latency ({self.latency})."
+                ) from exc
         else:       
             r_t[self.response_onset:self.response_offset] = self.response_fr
 

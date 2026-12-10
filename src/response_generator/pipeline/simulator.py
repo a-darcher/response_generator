@@ -27,10 +27,10 @@ from scipy.io import savemat
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from .config import default_seed
-from .config_plot import *
-from .matlab_io import *
-from .generators import PoissonSpikeGenerator
+from ..params import DEFAULT_SEED
+from ..plotting.config_plot import *
+from ..io.matlab import *
+from ..generators import PoissonSpikeGenerator
 
 Sampler = Literal["uniform", "exponential"]
 ResponseMethod = Literal["linear_function", "gain_function", "threshold"]
@@ -82,7 +82,7 @@ class SimulationConfig:
     generate_supplementary_trials: bool = False
     supplementary_default_count: int | bool = False
 
-    seed: int = default_seed
+    seed: int = DEFAULT_SEED
 
     # baseline firing rate params
     baseline_threshold: int | bool = False

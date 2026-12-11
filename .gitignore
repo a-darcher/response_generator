@@ -54,3 +54,8 @@ Thumbs.db
 .vscode/dev_nbs/
 *.egg-info/
 docs/
+
+
+
+src/response_generator/plotting/fonts/*
+!src/response_generator/plotting/fonts/README.md

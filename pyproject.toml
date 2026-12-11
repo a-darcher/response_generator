@@ -25,6 +25,3 @@ Repository = "https://github.com/a-darcher/response_generator"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-response_generator = ["plotting/fonts/*"]

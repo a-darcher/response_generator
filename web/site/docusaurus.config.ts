@@ -26,7 +26,7 @@ const config: Config = {
       {
         docs: {
           routeBasePath: 'docs',
-          sidebarPath: './sidebars.ts',
+          sidebarPath: false,
           remarkPlugins: [remarkMath],
           rehypePlugins: [rehypeKatex],
         },
@@ -44,7 +44,6 @@ const config: Config = {
       items: [
         {to: '/', label: 'Demo', position: 'left'},
         {to: '/docs/how-it-works', label: 'How it works', position: 'left'},
-        {to: '/docs/intro', label: 'Docs', position: 'left'},
         {
           href: 'https://github.com/a-darcher/response_generator',
           label: 'GitHub',

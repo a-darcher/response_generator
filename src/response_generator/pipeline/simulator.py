@@ -21,12 +21,11 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
-from scipy.io import savemat 
 import matplotlib.pyplot as plt
 import seaborn as sns
 
 from ..plotting.config_plot import apply_style
-from ..io.matlab import *
+from ..io.matlab import parse_save_by_language
 from ..generators import PoissonSpikeGenerator
 from .config import SimulationConfig
 

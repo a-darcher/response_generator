@@ -17,9 +17,6 @@ matdict = force_cells_for_columns(dataset_randomized, cell_cols)
 
 savemat(path_save / f"{datetime.today().strftime('%Y-%m-%d')}_{int(n_samples)}_simulated_responses.mat", mat_dict)
 """
-from pathlib import Pah
-
-
 import numpy as np
 from scipy.io import savemat
 

@@ -219,6 +219,7 @@ class PoissonSpikeGenerator:
 
         burst_duration = np.array(self.rng.normal(self.burst_duration_lam, self.burst_duration_lam / 4, size=n_bursts), dtype=int) # ms
         burst_duration = np.abs(burst_duration)
+        burst_duration = np.round(burst_duration * (1e-3 / self.dt)).astype(int) # convert to bins, no change with dt = 1ms 
 
         # make minimum burst duration 3 ms to prevent div by 0 in Beta pdf normalization
         burst_duration = np.clip(burst_duration, 3, None)
@@ -250,7 +251,8 @@ class PoissonSpikeGenerator:
         return r_t
     
     def thin_indices(self, trial_activity, mean_fr, bin_centers, T_on, T_off, gt_mean, n_trials,):
-        """Randomly thin spikes from a given section of the PSTH to match the ground truth 
+        """
+        Randomly thin spikes from a given section of the PSTH to match the ground truth 
         firing rate.
 
         Args:
@@ -266,6 +268,8 @@ class PoissonSpikeGenerator:
             _type_: _description_
         """
         mean_fr_section = mean_fr[(bin_centers > T_on) & (bin_centers < T_off)]        
+        if mean_fr_section.size == 0 or not np.isfinite(gt_mean):
+            return np.empty((0, 2))
         fr_diff = np.mean(mean_fr_section) - gt_mean
         discrepancy_spikes = int(fr_diff * (T_off - T_on) * n_trials)
         ####
@@ -315,22 +319,25 @@ class PoissonSpikeGenerator:
         binned_spikes = np.array([np.histogram(e, bins=bins)[0] for e in trial_activity]) / bin_size
         mean_fr = np.mean(binned_spikes, axis=0)
 
-        gt_response_period_mean = np.mean(self.r_t[self.response_onset:self.response_offset])
-        gt_baseline_one_mean = np.mean(self.r_t[0:self.response_onset])
-        gt_baseline_two_mean = np.mean(self.r_t[self.response_offset:])
+        def _mean_or_nan(x):
+            return np.mean(x) if x.size else np.nan
+
+        gt_response_period_mean = _mean_or_nan(self.r_t[self.response_onset:self.response_offset])
+        gt_baseline_one_mean = _mean_or_nan(self.r_t[0:self.response_onset])
+        gt_baseline_two_mean = _mean_or_nan(self.r_t[self.response_offset:])
 
         # thin baseline 1
         T_on = 0
-        T_off = self.response_onset / 1000
+        T_off = self.response_onset * self.dt
         thin_inds_b1 = self.thin_indices(trial_activity, mean_fr, bin_centers, T_on, T_off, gt_baseline_one_mean, n_trials)
 
         # response
-        T_on = self.response_onset / 1000
-        T_off = self.response_offset / 1000
+        T_on = self.response_onset * self.dt
+        T_off = self.response_offset * self.dt
         thin_inds_r = self.thin_indices(trial_activity, mean_fr, bin_centers, T_on, T_off, gt_response_period_mean, n_trials)
 
         # baseline 2 
-        T_on = self.response_offset / 1000
+        T_on = self.response_offset * self.dt
         T_off = self.baseline_T + self.stimulus_T
         thin_inds_b2 = self.thin_indices(trial_activity, mean_fr, bin_centers, T_on, T_off, gt_baseline_two_mean, n_trials)
 

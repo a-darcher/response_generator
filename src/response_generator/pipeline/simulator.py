@@ -11,14 +11,12 @@ $ python3 pipeline.py --config configs/test.yaml
 """
 
 from __future__ import annotations
-from typing import List, Dict, Any, Literal
-import yaml
+from typing import List, Dict, Any
 
 import shutil
 
 from pathlib import Path
 from datetime import datetime
-from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -27,103 +25,10 @@ from scipy.io import savemat
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from ..params import DEFAULT_SEED
 from ..plotting.config_plot import apply_style
 from ..io.matlab import *
 from ..generators import PoissonSpikeGenerator
-
-
-
-Sampler = Literal["uniform", "exponential"]
-ResponseMethod = Literal["linear_function", "gain_function", "threshold"]
-
-@dataclass(frozen=True)
-class SimulationConfig: 
-    n_samples: int
-    save_dir: Path
-    save_language: str
-
-    # baseline- or response-type
-    response_type: str
-
-    # trial params
-    trial_range: int | tuple | list
-
-    # time params
-    baseline_T: float
-    stimulus_T: float
-    dt: float
-
-    # response shape - beta params
-    beta_a_range: tuple | list
-    beta_multiplier_range: tuple | list
-
-    # response duration params
-    duration_range: float | tuple | list
-    
-    # delay in response onset param
-    latency_range: float | tuple | list
-    
-    induce_refractory_period: bool
-
-    # burst params
-    include_bursts: bool = False
-    burst_rate_baseline: float | bool = False
-    burst_rate_factor:   float | bool = False
-    burst_rate_response: float | bool = False
-    burst_rate_baseline_scale: float | bool = False
-    burst_rate_response_scale: float | bool = False
-    burst_duration_lam: float | bool = False
-    burst_response_time_factor: float | bool = False
-    burst_alpha: float | bool = False
-    burst_beta: float | bool = False
-    burst_multiplier: float | bool = False
-    burst_rate_factor: float | bool = False
-
-    # supplementary trials params
-    generate_supplementary_trials: bool = False
-    supplementary_default_count: int | bool = False
-
-    seed: int = DEFAULT_SEED
-
-    # baseline firing rate params
-    baseline_threshold: int | bool = False
-    baseline_scale: int | bool = False
-    baseline_range: tuple | list | bool = False
-
-    # peak response firing rate params
-    response_fr_sampler: Sampler = "uniform"
-    response_fr_method: ResponseMethod = "linear_function"
-
-    response_fr_scale: float = 2
-    response_fr_max: float | bool = False
-
-    # gain response function: 
-    gain_response_fixed: float | bool = False
-
-    gain_response_y: float | bool = False
-    gain_response_high: float | bool = False
-    gain_response_e: float | bool = False 
-    
-    # linear response function
-    linear_response_slope: float | bool = False
-    linear_response_offset: float | bool = False
-
-    @staticmethod
-    def from_yaml(path: Path) -> "SimulationConfig":
-        """Construct a SimulationConfig dataclass from a config file.
-
-        Args:
-            path (Path): path to the config file
-
-        Returns:
-            SimulationConfig: dataclass instance
-        """
-        with open(path, "r") as f:
-            d = yaml.safe_load(f)
-        
-        d["save_dir"] = Path(d["save_dir"])
-        return SimulationConfig(**d)
+from .config import SimulationConfig
 
 class ResponseSimulator:
     def __init__(self, cfg: SimulationConfig):
@@ -533,82 +438,6 @@ def _parse_cli_args(argv= None) -> Dict[str, Any]:
     args = p.parse_args(list(argv) if argv is not None else None)
     return {"config_path": args.config}
 
-def _is_sequence(x):
-    return isinstance(x, (list, tuple, np.ndarray))
-
-def _as_numeric_vector(x):
-    """Convert x to a 1D float vector (numpy array)."""
-    v = np.asarray(x, dtype=float).ravel()
-    return v
-
-def _as_cell_of_scalars(x):
-    """Convert 1D numeric x -> numpy object array of python floats (cell-of-scalars)."""
-    v = np.asarray(x, dtype=float).ravel()
-    return np.array([float(z) for z in v], dtype=object)
-
-def _as_cell_of_vectors(seq):
-    """
-    Convert seq (sequence of segments) -> numpy object array,
-    each element is a 1D float vector (cell-of-vectors).
-    """
-    out = np.empty(len(seq), dtype=object)
-    for i, seg in enumerate(seq):
-        out[i] = _as_numeric_vector(seg)
-    return out
-
-def _force_matlab_cell_structure(df, col="rasters"):
-    src = df[col].to_numpy(dtype=object)
-
-    # Outer cell: one entry per trial
-    out = np.empty(src.shape[0], dtype=object)
-
-    for i, r in enumerate(src):
-        if r is None:
-            out[i] = np.empty(0, dtype=object)
-            continue
-
-        # If r is a numpy array with dtype != object and ndim == 1: it's flat numeric
-        if isinstance(r, np.ndarray) and r.dtype != object:
-            out[i] = _as_cell_of_scalars(r)
-            continue
-
-        # If r is a list/tuple or object-array, decide whether it’s nested:
-        # nested means: at least one element is itself a sequence/array (and not a string)
-        if _is_sequence(r):
-            # Make it easy to iterate elements (works for list/tuple/object-array)
-            elems = list(r)
-
-            nested = any(_is_sequence(e) and not isinstance(e, (str, bytes)) for e in elems)
-
-            if nested:
-                # Preserve grouping: cell of vectors
-                out[i] = _as_cell_of_vectors(elems)
-            else:
-                # Flat: cell of scalars
-                out[i] = np.array([float(e) for e in elems], dtype=object)
-            continue
-
-        # Fallback: scalar
-        out[i] = np.array([float(r)], dtype=object)
-
-    mat_dict = {c: df[c].to_numpy() for c in df.columns}
-    mat_dict[col] = out
-    return mat_dict
-
-def _parse_save_by_language(cfg, save_path, df, fname):
-    if cfg.save_language == "python":
-        df.to_parquet(save_path / f"{fname}.parquet")
-    elif cfg.save_language == "matlab":
-        mat_dict = _force_matlab_cell_structure(df)
-        savemat(save_path / f"{fname}.mat", {"data": mat_dict})
-    elif cfg.save_language == "both":
-        df.to_parquet(save_path / f"{fname}.parquet")
-
-        # force cell structure for single-spike trials
-        mat_dict = _force_matlab_cell_structure(df)
-
-        savemat(save_path / f"{fname}.mat", {"data": mat_dict})
-
 def _copy_config_file(config_path, save_path):
     shutil.copy(config_path, f"{save_path}/run_config.yaml")
 
@@ -621,7 +450,7 @@ def main(argv=None):
     
     config_fname = Path(args["config_path"]).name
     fname = f"{cfg.response_type}_{cfg.n_samples}samples_{config_fname}-config_{rs.time_str}"
-    _parse_save_by_language(cfg, rs.save_dir, df, fname)
+    parse_save_by_language(cfg, rs.save_dir, df, fname)
     _copy_config_file(args["config_path"], rs.save_dir)
     
 if __name__ == "__main__":

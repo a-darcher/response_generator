@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8", "seaborn>=0.13"]
-pipeline = ["response_generator[plot]", "pandas>=2.0", "pyyaml>=6.0", "tqdm>=4.60"]
+pipeline = ["response_generator[plot]", "pandas>=2.0", "pyarrow>=14", "pyyaml>=6.0", "tqdm>=4.60"]
 dev = ["response_generator[pipeline]", "pytest", "ipykernel"]
 
 [project.urls]

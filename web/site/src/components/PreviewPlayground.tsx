@@ -7,6 +7,35 @@ type PreviewResponse = {
   warnings: string[];
 };
 
+type Params = {
+  n_trials: number;
+  seed: number;
+  baseline_fr: number;
+  response_fr: number;
+  latency: number;
+  duration: number;
+  baseline_T: number;
+  stimulus_T: number;
+  dt: number;
+  induce_refractory_period: boolean;
+  kappa: number;
+  a: number;
+  b: number;
+  include_bursts: boolean;
+  burst_rate_baseline: number;
+  burst_rate_response: number;
+  burst_rate_factor: number;
+  burst_duration_lam: number;
+  burst_alpha: number;
+  burst_beta: number;
+  burst_multiplier: number;
+};
+
+type DefaultsResponse = {
+  values: Omit<Params, 'a' | 'b'> & {a: number | null; b: number | null};
+  limits: {max_n_trials: number};
+};
+
 const API_BASE =
   process.env.NODE_ENV === 'development'
     ? 'http://127.0.0.1:8000'
@@ -101,111 +130,54 @@ function Checkbox({
 }
 
 export default function PreviewPlayground(): JSX.Element {
-  const [baselineFr, setBaselineFr] = useState(5.0);
-  const [responseFr, setResponseFr] = useState(20.0);
-  const [latency, setLatency] = useState(0.1);
-  const [duration, setDuration] = useState(0.2);
-  const [baselineT, setBaselineT] = useState(1.0);
-  const [stimulusT, setStimulusT] = useState(1.0);
-  const [dt, setDt] = useState(0.001);
-  const [induceRefractoryPeriod, setInduceRefractoryPeriod] = useState(true);
-  const [seed, setSeed] = useState(11);
-  const [nTrials, setNTrials] = useState(25);
-
-  const [includeBursts, setIncludeBursts] = useState(true);
-  const [burstRateBaseline, setBurstRateBaseline] = useState(1.0);
-  const [burstRateResponse, setBurstRateResponse] = useState(2.0);
-  const [burstRateFactor, setBurstRateFactor] = useState(1.0);
-  const [burstDurationLam, setBurstDurationLam] = useState(20.0);
-  const [burstAlpha, setBurstAlpha] = useState(2.0);
-  const [burstBeta, setBurstBeta] = useState(2.0);
-  const [burstMultiplier, setBurstMultiplier] = useState(2.0);
-
+  const [params, setParams] = useState<Params | null>(null);
+  const [maxTrials, setMaxTrials] = useState(500);
+  const [defaultsError, setDefaultsError] = useState<string | null>(null);
   const [useBetaShape, setUseBetaShape] = useState(true);
-  const [a, setA] = useState(2.0);
-  const [b, setB] = useState(5.0);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PreviewResponse | null>(null);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+
+  // Load starting values and limits from the API once, when the page opens
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE}/defaults`, {signal: controller.signal})
+      .then((res) => {
+        if (!res.ok) throw new Error(`Could not load defaults (${res.status})`);
+        return res.json();
+      })
+      .then((d: DefaultsResponse) => {
+        setUseBetaShape(d.values.a !== null);
+        setParams({...d.values, a: d.values.a ?? 2.0, b: d.values.b ?? 5.0});
+        setMaxTrials(d.limits.max_n_trials);
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') setDefaultsError(err.message);
+      });
+    return () => controller.abort();
+  }, []);
+
+  function set<K extends keyof Params>(key: K) {
+    return (value: Params[K]) =>
+      setParams((prev) => (prev ? {...prev, [key]: value} : prev));
+  }
 
   const abortRef = useRef<AbortController | null>(null);
 
   const payload = useMemo(
-    () => ({
-      baseline_fr: baselineFr,
-      response_fr: responseFr,
-      latency,
-      duration,
-      baseline_T: baselineT,
-      stimulus_T: stimulusT,
-      dt,
-      induce_refractory_period: induceRefractoryPeriod,
-      seed,
-      a: useBetaShape ? a : 1.0,
-      b: useBetaShape ? b : 1.0,
-      include_bursts: includeBursts,
-      burst_rate_baseline: burstRateBaseline,
-      burst_rate_response: burstRateResponse,
-      burst_rate_factor: burstRateFactor,
-      burst_duration_lam: burstDurationLam,
-      burst_alpha: burstAlpha,
-      burst_beta: burstBeta,
-      burst_multiplier: burstMultiplier,
-      n_trials: nTrials,
-    }),
-    [
-      baselineFr,
-      responseFr,
-      latency,
-      duration,
-      baselineT,
-      stimulusT,
-      dt,
-      induceRefractoryPeriod,
-      seed,
-      useBetaShape,
-      a,
-      b,
-      includeBursts,
-      burstRateBaseline,
-      burstRateResponse,
-      burstRateFactor,
-      burstDurationLam,
-      burstAlpha,
-      burstBeta,
-      burstMultiplier,
-      nTrials,
-    ]
+    () =>
+      params && {
+        ...params,
+        a: useBetaShape ? params.a : 1.0,
+        b: useBetaShape ? params.b : 1.0,
+      },
+    [params, useBetaShape]
   );
 
-  const validationErrorsMemo = useMemo(() => {
-    const errs: string[] = [];
-    const epsilon = 1e-9;
-
-    if (duration + latency > stimulusT + epsilon) {
-      errs.push("Latency + duration cannot exceed stimulus window.");
-    }
-
-    if (latency > stimulusT + epsilon) {
-    errs.push("Latency cannot exceed stimulus window.");
-  }
-
-    return errs;
-  }, [duration, latency, stimulusT]);
-
+  // Request a new preview whenever the inputs change (debounced by 250 ms)
   useEffect(() => {
-    setValidationErrors(validationErrorsMemo);
-  }, [validationErrorsMemo]);
-
-  useEffect(() => {
-    if (validationErrorsMemo.length > 0) {
-      setLoading(false);
-      setResult(null);
-      setError('Invalid parameter combination.');
-      return;
-    }
+    if (!payload) return; // defaults not loaded yet
 
     const timeoutId = window.setTimeout(async () => {
       abortRef.current?.abort();
@@ -243,7 +215,7 @@ export default function PreviewPlayground(): JSX.Element {
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [payload, validationErrorsMemo]);
+  }, [payload]);
 
   const downloadTrialActivityCsv = () => {
     if (!result?.trial_activity) return;
@@ -259,7 +231,7 @@ export default function PreviewPlayground(): JSX.Element {
     const a = document.createElement('a');
 
     a.href = url;
-    a.download = `trial_activity_seed_${seed}_n_${nTrials}.csv`;
+    a.download = `trial_activity_seed_${params?.seed}_n_${params?.n_trials}.csv`;
     document.body.appendChild(a);
     a.click();
 
@@ -267,6 +239,14 @@ export default function PreviewPlayground(): JSX.Element {
     URL.revokeObjectURL(url);
   };
 
+  if (!params) {
+    return (
+      <p>
+        {defaultsError ??
+          'Starting the generator… this can take ~50 seconds on the first visit.'}
+      </p>
+    );
+  }
 
   return (
     <div
@@ -294,89 +274,89 @@ export default function PreviewPlayground(): JSX.Element {
 
         <NumberInput
           label="Number of trials"
-          value={nTrials}
+          value={params.n_trials}
           min={1}
-          max={500}
+          max={maxTrials}
           step={1}
-          onChange={setNTrials}
+          onChange={set('n_trials')}
         />
 
         <Slider
           label="Baseline firing rate (Hz)"
-          value={baselineFr}
+          value={params.baseline_fr}
           min={0.01}
           max={50}
           step={0.5}
-          onChange={setBaselineFr}
+          onChange={set('baseline_fr')}
         />
 
         <Slider
           label="Response firing rate (Hz)"
-          value={responseFr}
+          value={params.response_fr}
           min={0.01}
           max={100}
           step={0.5}
-          onChange={setResponseFr}
+          onChange={set('response_fr')}
         />
 
         <Slider
           label="Latency (s)"
-          value={latency}
+          value={params.latency}
           min={0}
           max={1}
           step={0.01}
-          onChange={setLatency}
+          onChange={set('latency')}
         />
 
         <Slider
           label="Duration (s)"
-          value={duration}
+          value={params.duration}
           min={0.01}
           max={2}
           step={0.01}
-          onChange={setDuration}
+          onChange={set('duration')}
         />
 
         <Slider
           label="Baseline window T (s)"
-          value={baselineT}
+          value={params.baseline_T}
           min={0.1}
           max={5}
           step={0.1}
-          onChange={setBaselineT}
+          onChange={set('baseline_T')}
         />
 
         <Slider
           label="Stimulus window T (s)"
-          value={stimulusT}
+          value={params.stimulus_T}
           min={0.1}
           max={5}
           step={0.1}
-          onChange={setStimulusT}
+          onChange={set('stimulus_T')}
         />
 
         {/* <Slider
           label="dt (s)"
-          value={dt}
+          value={params.dt}
           min={0.0005}
           max={0.02}
           step={0.0005}
-          onChange={setDt}
+          onChange={set('dt')}
         /> */}
 
         <NumberInput
           label="Seed"
-          value={seed}
+          value={params.seed}
           min={0}
           max={100000000}
           step={1}
-          onChange={setSeed}
+          onChange={set('seed')}
         />
 
         <Checkbox
           label="Induce refractory period"
-          checked={induceRefractoryPeriod}
-          onChange={setInduceRefractoryPeriod}
+          checked={params.induce_refractory_period}
+          onChange={set('induce_refractory_period')}
         />
 
         <Checkbox
@@ -389,30 +369,30 @@ export default function PreviewPlayground(): JSX.Element {
           <>
             <Slider
               label="Beta alpha (a)"
-              value={a}
+              value={params.a}
               min={1}
               max={20}
               step={0.1}
-              onChange={setA}
+              onChange={set('a')}
             />
             <Slider
               label="Beta beta (b)"
-              value={b}
+              value={params.b}
               min={1}
               max={20}
               step={0.1}
-              onChange={setB}
+              onChange={set('b')}
             />
           </>
         )}
 
         <Checkbox
           label="Include bursts"
-          checked={includeBursts}
-          onChange={setIncludeBursts}
+          checked={params.include_bursts}
+          onChange={set('include_bursts')}
         />
 
-        {includeBursts && (
+        {params.include_bursts && (
           <>
 
           <p style={{fontStyle: 'italic', fontSize: '0.7rem', color: '#555'}}>
@@ -421,59 +401,59 @@ export default function PreviewPlayground(): JSX.Element {
 
             <Slider
               label="Burst rate baseline (Hz)"
-              value={burstRateBaseline}
+              value={params.burst_rate_baseline}
               min={0.01}
               max={20}
               step={0.1}
-              onChange={setBurstRateBaseline}
+              onChange={set('burst_rate_baseline')}
             />
             <Slider
               label="Burst rate response (Hz)"
-              value={burstRateResponse}
+              value={params.burst_rate_response}
               min={0.01}
               max={20}
               step={0.1}
-              onChange={setBurstRateResponse}
+              onChange={set('burst_rate_response')}
             />
             <Slider
               label="Burst rate factor"
-              value={burstRateFactor}
+              value={params.burst_rate_factor}
               min={0.1}
               max={10}
               step={0.1}
-              onChange={setBurstRateFactor}
+              onChange={set('burst_rate_factor')}
             />
             <Slider
               label="Burst duration λ (ms)"
-              value={burstDurationLam}
+              value={params.burst_duration_lam}
               min={1}
               max={300}
               step={1}
-              onChange={setBurstDurationLam}
+              onChange={set('burst_duration_lam')}
             />
             <Slider
               label="Burst alpha"
-              value={burstAlpha}
+              value={params.burst_alpha}
               min={1}
               max={10}
               step={0.1}
-              onChange={setBurstAlpha}
+              onChange={set('burst_alpha')}
             />
             <Slider
               label="Burst beta"
-              value={burstBeta}
+              value={params.burst_beta}
               min={1}
               max={10}
               step={0.1}
-              onChange={setBurstBeta}
+              onChange={set('burst_beta')}
             />
             <Slider
               label="Burst multiplier"
-              value={burstMultiplier}
+              value={params.burst_multiplier}
               min={1}
               max={50}
               step={0.1}
-              onChange={setBurstMultiplier}
+              onChange={set('burst_multiplier')}
             />
           </>
         )}
@@ -507,18 +487,7 @@ export default function PreviewPlayground(): JSX.Element {
           </div>
         )}
 
-        {validationErrors.length > 0 && (
-          <div style={{padding: '1rem', border: '1px solid #f90', backgroundColor: '#ffe'}}>
-            <h3>Validation Warnings</h3>
-            <ul>
-              {validationErrors.map((err, i) => (
-                <li key={i}>{err}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {!error && !result && !loading && validationErrors.length === 0 && <p>Adjust sliders to see output.</p>}
+        {!error && !result && !loading && <p>Adjust sliders to see output.</p>}
 
         {result && (
           <>

@@ -1,9 +1,30 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
+requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "response_generator"
-version = "0.1.0" 
-description = ""
+version = "0.1.0"
+description = "Simulate onset-aligned responses in single-neuron spike trains"
+authors = [{ name = "Alana Darcher", email = "alana.darcher@ukbonn.de" }]
+readme = "README.md"
 requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.8", "seaborn>=0.13"]
+pipeline = ["response_generator[plot]", "pandas>=2.0", "pyyaml>=6.0", "tqdm>=4.60"]
+dev = ["response_generator[pipeline]", "pytest", "ipykernel"]
+
+[project.urls]
+Homepage = "https://alanadarcher.com/response_generator/"
+Repository = "https://github.com/a-darcher/response_generator"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+response_generator = ["plotting/fonts/*"]

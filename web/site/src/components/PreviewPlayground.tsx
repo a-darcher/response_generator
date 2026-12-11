@@ -210,7 +210,7 @@ export default function PreviewPlayground(): JSX.Element {
       } finally {
         setLoading(false);
       }
-    }, 250);
+    }, 150);
 
     return () => {
       window.clearTimeout(timeoutId);

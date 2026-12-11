@@ -7,8 +7,11 @@ Run locally from the repo root:
 
 import logging
 
+import numpy as np
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from response_generator.params import MAX_PREVIEW_TRIALS, validate_n_trials
 from response_generator.preview import simulate_preview
@@ -20,6 +23,10 @@ log = logging.getLogger(__name__)
 
 app = FastAPI(title="response_generator preview API")
 
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=1024
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -69,6 +76,6 @@ def preview(req: PreviewRequest):
     return PreviewResponse(
         ok=True,
         image_base64=image,
-        trial_activity=[t.tolist() for t in result.trials],
+        trial_activity=[np.round(t, 6).tolist() for t in result.trials],
         warnings=[],
     )

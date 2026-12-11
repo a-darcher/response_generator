@@ -28,9 +28,11 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from ..params import DEFAULT_SEED
-from ..plotting.config_plot import *
+from ..plotting.config_plot import apply_style
 from ..io.matlab import *
 from ..generators import PoissonSpikeGenerator
+
+
 
 Sampler = Literal["uniform", "exponential"]
 ResponseMethod = Literal["linear_function", "gain_function", "threshold"]
@@ -623,4 +625,5 @@ def main(argv=None):
     _copy_config_file(args["config_path"], rs.save_dir)
     
 if __name__ == "__main__":
+    apply_style()
     main()

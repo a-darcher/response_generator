@@ -1,13 +1,13 @@
 
 import os
+from pathlib import Path
 
 from matplotlib import font_manager as fm
+import matplotlib as mpl
 from matplotlib import rc
 
-# set global font to be Helvetica
-current_dir = os.path.dirname(__file__)
-helvetica_path = os.path.join(current_dir, 'fonts', 'Helvetica.ttf')
-font = fm.FontProperties(fname=helvetica_path)
-fm.fontManager.addfont(helvetica_path)
-font = {'family': 'Helvetica'}
-rc('font', **font)
+FONT_PATH = Path(__file__).parent / "fonts" / "Helvetica.ttf"
+
+def apply_style():
+    fm.fontManager.addfont(str(FONT_PATH))
+    mpl.rcParams["font.family"] = "Helvetica"

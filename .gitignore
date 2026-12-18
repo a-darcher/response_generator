@@ -1,0 +1,61 @@
+# -----------------------------
+# Python
+# -----------------------------
+__pycache__/
+*.py[cod]
+*.so
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+
+# virtual environments
+venv/
+.venv/
+env/
+
+# -----------------------------
+# Notebooks / dev data
+# -----------------------------
+analysis/dev_nbs/*
+
+
+# -----------------------------
+# Environment files
+# -----------------------------
+.env
+.env.local
+
+# -----------------------------
+# Sphinx (API docs)
+# -----------------------------
+docs-api/_build/
+docs-api/autoapi/
+
+# -----------------------------
+# Node / Docusaurus
+# -----------------------------
+node_modules/
+npm-debug.log*
+
+# Docusaurus internal cache (never commit)
+.venv-docs/
+web/site/.docusaurus/
+web/site/.cache/
+web/site/build/
+
+
+# -----------------------------
+# OS / Editor
+# -----------------------------
+.DS_Store
+Thumbs.db
+.vscode/dev_nbs/
+*.egg-info/
+docs/
+
+
+
+src/response_generator/plotting/fonts/*
+!src/response_generator/plotting/fonts/README.md

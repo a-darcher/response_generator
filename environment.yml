@@ -1,0 +1,18 @@
+name: responsegen
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - numpy>=1.26
+  - scipy>=1.11
+  - matplotlib>=3.8
+  - seaborn>=0.13
+  - pandas>=2.0
+  - pyarrow>=14
+  - pyyaml>=6.0
+  - tqdm>=4.60
+  - pytest
+  - ipykernel
+  - pip:
+      - -e .[dev]

@@ -150,3 +150,6 @@ web/api/                  FastAPI backend for the live demo
 web/site/                 Docusaurus website (demo + How it works)
 ```
  
+## License
+
+Released under the MIT License. If you use the response simulator, please cite the accompanying paper.
